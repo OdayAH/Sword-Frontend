@@ -1,0 +1,59 @@
+import { NextRequest, NextResponse } from "next/server";
+
+const BACKEND_BASE =
+  process.env.BACKEND_URL?.replace(/\/+$/, "") ||
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
+  "";
+
+const BACKEND_REGISTER_URL = `${BACKEND_BASE}/users`;
+
+export async function POST(req: NextRequest) {
+  if (!BACKEND_BASE) {
+    return NextResponse.json({ detail: "Missing BACKEND_URL" }, { status: 500 });
+  }
+
+  try {
+    const body = await req.json();
+
+    const backendRes = await fetch(BACKEND_REGISTER_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+
+    const text = await backendRes.text();
+
+    if (!backendRes.ok) {
+      return new NextResponse(text, {
+        status: backendRes.status,
+        headers: { "content-type": backendRes.headers.get("content-type") ?? "application/json" },
+      });
+    }
+
+    let data: any = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = {};
+    }
+
+    const res = new NextResponse(text, {
+      status: 200,
+      headers: { "content-type": backendRes.headers.get("content-type") ?? "application/json" },
+    });
+
+    if (data?.id != null) {
+      res.cookies.set("user_id", String(data.id), {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+      });
+    }
+
+    return res;
+  } catch (e: any) {
+    return NextResponse.json({ detail: e?.message ?? "Register failed" }, { status: 500 });
+  }
+}
