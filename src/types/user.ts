@@ -6,6 +6,8 @@ export type User = {
   phone?: string | null;
   token?: string | null;
   dob?: string | null;
+  role_id?: number | null;
+  role?: { id: number; name: string } | null;
 };
 
 export type UpdateUserPatch = {

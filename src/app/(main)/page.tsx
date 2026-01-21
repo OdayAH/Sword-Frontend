@@ -48,15 +48,15 @@ export default function Home() {
               width={16}
               height={16}
             />
-            Deploy Now
+            Deploy now
           </a>
           <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/8 px-5 transition-colors hover:border-transparent hover:bg-black/4 dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-39.5"
             href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
+            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-transparent bg-transparent px-5 text-sm font-medium text-foreground transition-colors hover:border-foreground"
             target="_blank"
             rel="noopener noreferrer"
           >
-            Documentation
+            Read our docs
           </a>
         </div>
       </main>

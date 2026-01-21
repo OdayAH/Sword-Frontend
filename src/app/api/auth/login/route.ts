@@ -7,7 +7,6 @@ const BACKEND_BASE =
 
 function backendLoginUrl() {
   if (!BACKEND_BASE) throw new Error("Missing BACKEND_URL (or NEXT_PUBLIC_API_BASE_URL).");
-  // CHANGE THIS to your real backend login path:
   return `${BACKEND_BASE}/auth/login`;
 }
 
@@ -15,7 +14,6 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    // Call backend login
     const res = await fetch(backendLoginUrl(), {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -34,17 +32,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    /**
-     * EXPECTED backend response (example):
-     * { access_token: "...", user_id: "123" }
-     *
-     * If your backend returns different keys, update these lines.
-     */
 
-    // Use 'token' from backend
-    const accessToken = data?.token;
+    const accessToken = data?.access_token || data?.token;
     let userId: string | null = null;
-    // Try to extract user id from JWT if present
+
     if (accessToken) {
       try {
         const payload = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64').toString('utf8'));
@@ -60,21 +51,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Respond and set cookies on the Next.js origin (localhost:3000)
     const out = NextResponse.json({ ok: true });
 
     out.cookies.set("access_token", String(accessToken), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: true, // enable in production (https)
+      secure: process.env.NODE_ENV === "production",
+    });
+
+    // Also set a non-httpOnly version for client-side access
+    out.cookies.set("access_token_client", String(accessToken), {
+      httpOnly: false,
+      sameSite: "lax",
+      path: "/",
+      secure: process.env.NODE_ENV === "production",
     });
 
     out.cookies.set("user_id", String(userId), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: true,
+      secure: process.env.NODE_ENV === "production",
     });
 
     return out;

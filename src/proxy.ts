@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedRoutes = ["/account"];
+const protectedRoutes = ["/account", "/services"];
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const token = req.cookies.get("access_token")?.value;
   const { pathname } = req.nextUrl;
 
@@ -11,15 +11,13 @@ export function middleware(req: NextRequest) {
 
   if (isProtected && !token) {
     const url = req.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.pathname = "/unauthorized";
     return NextResponse.redirect(url);
   }
 
-  // optional: block logged-in users from /login
   if (pathname === "/login" && token) {
     const url = req.nextUrl.clone();
-    url.pathname = "/dashboard";
+    url.pathname = "/";
     return NextResponse.redirect(url);
   }
 
@@ -27,5 +25,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [],
+  matcher: ["/account/:path*", "/services/:path*"],
 };

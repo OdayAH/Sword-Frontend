@@ -23,8 +23,8 @@ export default function LoginPage() {
     const form = new FormData(e.currentTarget);
 
     const payload = {
-      email: String(form.get("email") || ""),
-      password: String(form.get("password") || ""),
+      email: String(form.get("email")),
+      password: String(form.get("password")),
     };
 
     if (!payload.email || !payload.password) {

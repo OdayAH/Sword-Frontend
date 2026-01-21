@@ -10,8 +10,12 @@ import {
   Stack,
   TextField,
   Typography,
+  MenuItem,
+  CircularProgress,
 } from "@mui/material";
 import { appToast } from "@/app/shared/Toast";
+import { getRoles } from "@/lib/api/role";
+import type { Role } from "@/types/role";
 
 type FormState = {
   name: string;
@@ -19,6 +23,8 @@ type FormState = {
   password: string;
   date_of_birth: string;
   phone: string;
+  role_id: string;
+  website?: string;
 };
 
 function isValidEmail(email: string) {
@@ -39,18 +45,18 @@ function calcAge(dobISO: string) {
   return age;
 }
 
-function validateRegister(payload: FormState): string | null {
+function validateRegister(payload: FormState, selectedRole?: Role): string | null {
   const name = payload.name.trim();
   const email = payload.email.trim();
   const password = payload.password;
   const phone = payload.phone.trim();
   const dob = payload.date_of_birth.trim();
+  const roleId = payload.role_id.trim();
 
-  if (!name || !email || !password || !phone || !countryCode || !dob) {
+  if (!name || !email || !password || !phone || !dob || !roleId) {
     return "All fields are required.";
   }
-
-  // name
+ 
   if (name.length < 2) {
     return "Name must be at least 2 characters.";
   }
@@ -75,21 +81,11 @@ function validateRegister(payload: FormState): string | null {
     return "Password must contain at least one special character.";
   }
 
-  // phone (tight validation for now)
   if (phone.includes(" ")) {
     return "Phone cannot contain spaces.";
   }
   if (!/^\d{7,15}$/.test(phone)) {
     return "Phone must be digits only (7 to 15 numbers).";
-  }
-
-  // country code (support 'LB' or '+961')
-  if (countryCode.includes(" ")) {
-    return "Country code cannot contain spaces.";
-  }
-  const isCountry2Letters = /^[A-Za-z]{2}$/.test(countryCode);
-  if (!isCountry2Letters) {
-    return "Country code must be exactly 2 letters (e.g. LB).";
   }
 
   const age = calcAge(dob);
@@ -100,11 +96,44 @@ function validateRegister(payload: FormState): string | null {
     return "You must be 18 or older.";
   }
 
+  if (selectedRole?.name.toLowerCase() === "provider") {
+    const website = payload.website?.trim();
+    if (!website) {
+      return "Website is required for provider role.";
+    }
+    if (!website.startsWith("www.") || !website.endsWith(".com")) {
+      return "Website must start with 'www.' and end with '.com'.";
+    }
+  }
+
   return null;
 }
 
 export default function RegisterPage() {
   const [loading, setLoading] = React.useState(false);
+  const [roles, setRoles] = React.useState<Role[]>([]);
+  const [rolesLoading, setRolesLoading] = React.useState(true);
+  const [selectedRoleId, setSelectedRoleId] = React.useState<string>("");
+
+  React.useEffect(() => {
+    const loadRoles = async () => {
+      try {
+        const fetchedRoles = await getRoles();
+        setRoles(fetchedRoles);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Failed to load roles";
+        appToast("error", message);
+      } finally {
+        setRolesLoading(false);
+      }
+    };
+
+    void loadRoles();
+  }, []);
+
+  const selectedRole = roles.find((r) => String(r.id) === selectedRoleId);
+  const isProviderRole = selectedRole?.name.toLowerCase() === "provider";
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -117,10 +146,12 @@ export default function RegisterPage() {
       email: String(form.get("email") ?? ""),
       password: String(form.get("password") ?? ""),
       date_of_birth: String(form.get("date_of_birth") ?? ""),
-      phone: String(form.get("phone") ?? "")
+      phone: String(form.get("phone") ?? ""),
+      role_id: String(form.get("role_id") ?? ""),
+      website: String(form.get("website") ?? ""),
     };
 
-    const validationError = validateRegister(payload);
+    const validationError = validateRegister(payload, selectedRole);
     if (validationError) {
       appToast("error", validationError);
       setLoading(false);
@@ -128,16 +159,45 @@ export default function RegisterPage() {
     }
 
     try {
+      const roleId = parseInt(payload.role_id, 10);
+      
+      if (isNaN(roleId)) {
+        appToast("error", "Invalid role selected");
+        setLoading(false);
+        return;
+      }
+
+      const debugInfo = {
+        name: payload.name,
+        email: payload.email,
+        date_of_birth: payload.date_of_birth,
+        phone: payload.phone,
+        role_id: roleId,
+        website: isProviderRole ? payload.website : undefined,
+        timestamp: new Date().toISOString(),
+      };
+      console.log("📝 Frontend - Submitting registration with:", debugInfo);
+      try {
+        localStorage.setItem("lastRegistration", JSON.stringify(debugInfo));
+      } catch {}
+
+      const registrationData: any = {
+        ...payload,
+        name: payload.name.trim(),
+        email: payload.email.trim(),
+        phone: payload.phone.trim(),
+        date_of_birth: payload.date_of_birth.trim(),
+        role_id: roleId,
+      };
+
+      if (isProviderRole) {
+        registrationData.website = payload.website ? payload.website.trim() : "";
+      }
+
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...payload,
-          name: payload.name.trim(),
-          email: payload.email.trim(),
-          phone: payload.phone.trim(),
-          date_of_birth: payload.date_of_birth.trim(),
-        }),
+        body: JSON.stringify(registrationData),
       });
 
       const text = await res.text();
@@ -147,8 +207,13 @@ export default function RegisterPage() {
         throw new Error(data?.message || "Registration failed");
       }
 
+      console.log("✅ Registration successful! User created with:", data);
       appToast("success", "Account created. Logging you in...");
-      window.location.href = "/account";
+      
+      // Wait 2 seconds before redirecting so you can see the console
+      setTimeout(() => {
+        window.location.href = "/account";
+      }, 2000);
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Something went wrong";
@@ -166,6 +231,36 @@ export default function RegisterPage() {
         <form onSubmit={onSubmit} noValidate>
           <Stack spacing={1}>
             <TextField name="name" label="Full name" fullWidth />
+
+            <TextField
+              name="role_id"
+              label="Role"
+              select
+              fullWidth
+              disabled={rolesLoading}
+              defaultValue=""
+              value={selectedRoleId}
+              onChange={(e) => setSelectedRoleId(e.target.value)}
+            >
+              <MenuItem value="">
+                {rolesLoading ? <CircularProgress size={20} /> : "Select a role"}
+              </MenuItem>
+              {roles.map((role) => (
+                <MenuItem key={role.id} value={String(role.id)}>
+                  {role.name}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            {isProviderRole && (
+              <TextField
+                name="website"
+                label="Website"
+                fullWidth
+                placeholder="https://example.com"
+                helperText="Your website URL"
+              />
+            )}
 
             <TextField
               name="email"
@@ -202,7 +297,7 @@ export default function RegisterPage() {
               variant="contained"
               size="large"
               fullWidth
-              disabled={loading}
+              disabled={loading || rolesLoading}
             >
               {loading ? "Creating account..." : "Create account"}
             </Button>

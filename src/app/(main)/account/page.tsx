@@ -16,7 +16,7 @@ import Container from "@mui/material/Container";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 
-import LogoutButton from "./logout-button";
+import AddressesComponent from "./addresses-component";
 import { getMe, updateMe } from "@/lib/api/user";
 import type { User, UpdateUserPatch } from "@/types/user";
 import { appToast } from "@/app/shared/Toast";
@@ -39,15 +39,15 @@ function a11yProps(index: number) {
   };
 }
 
-function InfoRow({ label, value }: { label: string; value?: string | null }) {
+function InfoRow({ label, value, badge }: { label: string; value?: string | null; badge?: React.ReactNode }) {
   return (
     <Box sx={{ display: "flex", justifyContent: "space-between", py: 1.75 }}>
       <Typography variant="body2" color="text.secondary">
         {label}
       </Typography>
-      <Typography variant="body1" fontWeight={500}>
+      {badge ? badge : <Typography variant="body1" fontWeight={500}>
         {value || "—"}
-      </Typography>
+      </Typography>}
     </Box>
   );
 }
@@ -75,11 +75,9 @@ export default function AccountPage() {
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-
-  // form state
+  
   const [name, setName] = React.useState("");
   const [dateOfBirth, setDateOfBirth] = React.useState("");
-  const [countryCode, setCountryCode] = React.useState("");
   const [phone, setPhone] = React.useState("");
 
   const loadUser = React.useCallback(async () => {
@@ -104,8 +102,6 @@ export default function AccountPage() {
     setName(user.name ?? "");
     setDateOfBirth(user.date_of_birth ?? "");
     setPhone(user.phone ?? "");
-    // If you actually store country code separately, set it here.
-    setCountryCode("");
     setEditOpen(true);
   };
 
@@ -117,8 +113,6 @@ export default function AccountPage() {
       name: name || null,
       date_of_birth: dateOfBirth || null,
       phone: phone || null,
-      // If your backend supports country_code, add it here; otherwise leave it out.
-      // country_code: countryCode || null,
     };
 
     try {
@@ -135,20 +129,15 @@ export default function AccountPage() {
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
-      {/* Header */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", mb: 3 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={900}>
-            Account
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Manage your profile and saved addresses
-          </Typography>
-        </Box>
-        <LogoutButton />
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h4" fontWeight={900}>
+          Account
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Manage your profile and saved addresses
+        </Typography>
       </Box>
-
-      {/* Tabs */}
+      
       <Tabs
         value={tab}
         onChange={(_, v) => setTab(v)}
@@ -157,8 +146,7 @@ export default function AccountPage() {
         <Tab label="General Info" {...a11yProps(0)} />
         <Tab label="Addresses" {...a11yProps(1)} />
       </Tabs>
-
-      {/* General Info */}
+      
       <CustomTabPanel value={tab} index={0}>
         <Paper sx={{ p: 3, maxWidth: 720 }}>
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}>
@@ -167,7 +155,7 @@ export default function AccountPage() {
                 General Info
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Email can’t be changed
+                Email can't be changed
               </Typography>
             </Box>
             <Button variant="contained" onClick={openEdit} disabled={!user || loading}>
@@ -183,7 +171,7 @@ export default function AccountPage() {
 
           {!loading && !user && (
             <Typography variant="body2" color="text.secondary">
-              You’re not logged in or we couldn’t load your profile.
+              You're not logged in or we couldn't load your profile.
             </Typography>
           )}
 
@@ -196,11 +184,23 @@ export default function AccountPage() {
               <InfoRow label="Date of birth" value={user.date_of_birth} />
               <Divider />
               <InfoRow label="Phone" value={user.phone} />
+              <Divider />
+              <InfoRow 
+                label="Role" 
+                badge={
+                  <span className={`px-3 py-1 rounded-full font-semibold text-sm ${
+                    user.role?.name?.toLowerCase() === "provider"
+                      ? "bg-yellow-200 text-yellow-500"
+                      : "bg-green-200 text-green-500"
+                  }`}>
+                    {user.role?.name ? user.role.name.charAt(0).toUpperCase() + user.role.name.slice(1) : user.role_id?.toString()}
+                  </span>
+                }
+              />
             </>
           )}
         </Paper>
 
-        {/* Edit dialog */}
         <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
           <DialogTitle>Edit general info</DialogTitle>
           <DialogContent>
@@ -212,11 +212,6 @@ export default function AccountPage() {
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
                 placeholder="YYYY-MM-DD"
-              />
-              <TextField
-                label="Country code"
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
               />
               <TextField label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </Stack>
@@ -231,16 +226,10 @@ export default function AccountPage() {
           </DialogActions>
         </Dialog>
       </CustomTabPanel>
-
-      {/* Addresses */}
+ 
       <CustomTabPanel value={tab} index={1}>
         <Paper sx={{ p: 3, maxWidth: 720 }}>
-          <Typography variant="h6" fontWeight={800}>
-            Addresses
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Address management coming next
-          </Typography>
+          <AddressesComponent />
         </Paper>
       </CustomTabPanel>
     </Container>

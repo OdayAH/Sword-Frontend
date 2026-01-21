@@ -14,6 +14,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    console.log("🔍 Register API - Received payload:", JSON.stringify(body, null, 2));
+    console.log("🔍 Register API - role_id value:", body.role_id, "type:", typeof body.role_id);
 
     const backendRes = await fetch(BACKEND_REGISTER_URL, {
       method: "POST",
@@ -23,6 +25,8 @@ export async function POST(req: NextRequest) {
     });
 
     const text = await backendRes.text();
+    console.log("🔍 Backend response status:", backendRes.status);
+    console.log("🔍 Backend response:", text.substring(0, 300));
 
     if (!backendRes.ok) {
       return new NextResponse(text, {
@@ -31,7 +35,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    let data: any = {};
+    let data: Record<string, unknown> = {};
     try {
       data = text ? JSON.parse(text) : {};
     } catch {
@@ -52,8 +56,27 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const accessToken = data?.token || data?.access_token;
+    if (accessToken) {
+      res.cookies.set("access_token", String(accessToken), {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      });
+
+      res.cookies.set("access_token_client", String(accessToken), {
+        httpOnly: false,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      });
+    }
+
     return res;
-  } catch (e: any) {
-    return NextResponse.json({ detail: e?.message ?? "Register failed" }, { status: 500 });
+  } catch (e: unknown) {
+    const message =
+      e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message?: unknown }).message) : "Register failed";
+    return NextResponse.json({ detail: message }, { status: 500 });
   }
 }

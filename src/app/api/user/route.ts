@@ -5,112 +5,77 @@ const BACKEND_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
   "";
 
-function backendUserUrl(userId: string) {
+function backendUserUrl() {
   if (!BACKEND_BASE) throw new Error("Missing BACKEND_URL (or NEXT_PUBLIC_API_BASE_URL).");
-  return `${BACKEND_BASE}/users/${userId}`;
-}
-
-function base64UrlToString(input: string): string {
-  const pad = "=".repeat((4 - (input.length % 4)) % 4);
-  const base64 = (input + pad).replace(/-/g, "+").replace(/_/g, "/");
-  return Buffer.from(base64, "base64").toString("utf8");
-}
-
-function tryGetUserIdFromJwt(token: string | undefined): string | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length < 2) return null;
-
-  try {
-    const payloadJson = base64UrlToString(parts[1]);
-    const payload = JSON.parse(payloadJson) as Record<string, any>;
-
-    const candidate = payload.user_id ?? payload.id ?? payload.uid ?? payload.sub;
-    if (candidate == null) return null;
-
-    if (typeof candidate === "number") return String(candidate);
-
-    if (typeof candidate === "string") {
-      if (/^\d+$/.test(candidate)) return candidate;
-      const match = candidate.match(/(\d+)/);
-      if (match?.[1]) return match[1];
-      return null;
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function getUserId(req: NextRequest): string | null {
-  const fromCookie = req.cookies.get("user_id")?.value;
-  if (fromCookie) return fromCookie;
-
-  const fromQuery = req.nextUrl.searchParams.get("user_id");
-  if (fromQuery) return fromQuery;
-
-  const fromHeader = req.headers.get("x-user-id");
-  if (fromHeader) return fromHeader;
-
-  const accessToken = req.cookies.get("access_token")?.value;
-  const fromJwt = tryGetUserIdFromJwt(accessToken);
-  if (fromJwt) return fromJwt;
-
-  return null;
+  return `${BACKEND_BASE}/users/me`;
 }
 
 async function proxy(req: NextRequest, init: RequestInit) {
-  const userId = getUserId(req);
+  // Get the bearer token from cookies or headers
+  const accessToken = req.cookies.get("access_token")?.value || req.cookies.get("access_token_client")?.value;
+  const authHeader = req.headers.get("authorization") ?? "";
+  const bearerToken = accessToken ? `Bearer ${accessToken}` : authHeader;
 
-  if (!userId) {
+  console.log("User API - Token check:", {
+    hasAccessToken: !!req.cookies.get("access_token")?.value,
+    hasAccessTokenClient: !!req.cookies.get("access_token_client")?.value,
+    hasBearerToken: !!bearerToken,
+    backendUrl: backendUserUrl(),
+  });
+
+  if (!bearerToken) {
     return NextResponse.json(
       {
-        detail:
-          "Missing user_id. Provide cookie 'user_id', header 'x-user-id', ?user_id=..., or ensure access_token contains an id/sub claim.",
+        detail: "Missing authorization. Provide access_token cookie or Authorization header.",
       },
-      { status: 400 }
+      { status: 401 }
     );
   }
 
   // Forward cookies + auth header to backend
   const cookie = req.headers.get("cookie") ?? "";
-  const authHeader = req.headers.get("authorization") ?? "";
 
-  const res = await fetch(backendUserUrl(userId), {
-    ...init,
-    headers: {
-      ...(init.headers ?? {}),
-      ...(cookie ? { cookie } : {}),
-      ...(authHeader ? { authorization: authHeader } : {}),
-    },
-    cache: "no-store",
-  });
+  try {
+    const res = await fetch(backendUserUrl(), {
+      ...init,
+      headers: {
+        ...(init.headers ?? {}),
+        ...(cookie ? { cookie } : {}),
+        authorization: bearerToken,
+      },
+      cache: "no-store",
+    });
 
-  const text = await res.text();
-  return new NextResponse(text, {
-    status: res.status,
-    headers: {
-      "content-type": res.headers.get("content-type") ?? "application/json",
-    },
-  });
+    const text = await res.text();
+    console.log("Backend response:", { status: res.status, textLength: text.length });
+    
+    return new NextResponse(text, {
+      status: res.status,
+      headers: {
+        "content-type": res.headers.get("content-type") ?? "application/json",
+      },
+    });
+  } catch (fetchErr) {
+    console.error("Fetch error:", fetchErr);
+    throw fetchErr;
+  }
 }
 
 export async function GET(req: NextRequest) {
   try {
     return await proxy(req, { method: "GET" });
-  } catch (e: any) {
-    return NextResponse.json({ detail: e?.message ?? "Failed to fetch user" }, { status: 500 });
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : "Failed to fetch user";
+    return NextResponse.json({ detail: message }, { status: 500 });
   }
 }
 
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
-
-    // Prevent email change (optional)
+   
     if (body && typeof body === "object" && "email" in body) {
-      delete (body as any).email;
+      delete (body as Record<string, unknown>).email;
     }
 
     return await proxy(req, {
@@ -118,17 +83,17 @@ export async function PATCH(req: NextRequest) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-  } catch (e: any) {
-    return NextResponse.json({ detail: e?.message ?? "Failed to update user" }, { status: 500 });
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : "Failed to update user";
+    return NextResponse.json({ detail: message }, { status: 500 });
   }
 }
-
 export async function PUT(req: NextRequest) {
   // Optional: keep PUT too if your backend expects it sometimes
   try {
     const body = await req.json().catch(() => ({}));
     if (body && typeof body === "object" && "email" in body) {
-      delete (body as any).email;
+      delete (body as Record<string, unknown>).email;
     }
 
     return await proxy(req, {
@@ -136,7 +101,8 @@ export async function PUT(req: NextRequest) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-  } catch (e: any) {
-    return NextResponse.json({ detail: e?.message ?? "Failed to update user" }, { status: 500 });
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : "Failed to update user";
+    return NextResponse.json({ detail: message }, { status: 500 });
   }
 }

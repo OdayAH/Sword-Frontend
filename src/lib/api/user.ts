@@ -7,12 +7,27 @@ function normalizeUser(u: User): User {
   return u;
 }
 
-function getStoredUserId(): string | null {
+function getStoredAccessToken(): string | null {
   try {
-    return localStorage.getItem("user_id");
+    // Try to get from localStorage first (if set manually)
+    const stored = localStorage.getItem("access_token");
+    if (stored) return stored;
   } catch {
     return null;
   }
+
+  // Fallback: read from cookies
+  try {
+    const cookies = document.cookie.split("; ");
+    for (const cookie of cookies) {
+      const [name, value] = cookie.split("=");
+      if (name === "access_token_client") {
+        return decodeURIComponent(value);
+      }
+    }
+  } catch {}
+
+  return null;
 }
 
 function extractError(text: string): string {
@@ -24,7 +39,7 @@ function extractError(text: string): string {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const userId = getStoredUserId();
+  const accessToken = getStoredAccessToken();
 
   const res = await fetch(path, {
     ...init,
@@ -33,7 +48,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     headers: {
       ...(init?.headers ?? {}),
       "Content-Type": "application/json",
-      ...(userId ? { "x-user-id": userId } : {}),
+      ...(accessToken ? { "Authorization": `Bearer ${accessToken}` } : {}),
     },
   });
 
@@ -47,12 +62,12 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function getMe(): Promise<User> {
-  const user = await apiFetch<User>("/api/user", { method: "GET" });
+  const user = await apiFetch<User>("/api/me", { method: "GET" });
   return normalizeUser(user);
 }
 
 export async function updateMe(patch: UpdateUserPatch): Promise<User> {
-  const user = await apiFetch<User>("/api/user", {
+  const user = await apiFetch<User>("/api/me", {
     method: "PUT",
     body: JSON.stringify(patch),
   });
