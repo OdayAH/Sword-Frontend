@@ -20,13 +20,27 @@ export async function POST(req: NextRequest) {
     }
 
     const res = NextResponse.json({ ok: true });
-
-    res.cookies.set("user_id", "", {
-      httpOnly: true,
-      sameSite: "lax",
+     const baseCookieOptions = {
+      sameSite: "lax" as const,
       secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 0,
+    };
+
+    // Clear ALL auth-related cookies
+    res.cookies.set("user_id", "", {
+      ...baseCookieOptions,
+      httpOnly: true,
+    });
+
+    res.cookies.set("access_token", "", {
+      ...baseCookieOptions,
+      httpOnly: true,
+    });
+
+    res.cookies.set("access_token_client", "", {
+      ...baseCookieOptions,
+      httpOnly: false,
     });
 
     return res;

@@ -1,9 +1,8 @@
 import "./globals.css";
+import type { Metadata } from "next";
 import Providers from "./providers";
-import Header from "./components/Header";
-import Footer from "./components/Footer";
 
-export const metadata = {
+export const metadata: Metadata =  {
   title: "SWORD",
   description: "Next + Tailwind + MUI",
 };
@@ -16,9 +15,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="flex flex-col min-h-screen">
-        <Providers>
-          {children}
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

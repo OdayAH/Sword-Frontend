@@ -1,6 +1,8 @@
 import * as React from "react";
+import CurrentYear from "../components/currentYear";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
+
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <div className="hidden lg:flex flex-col justify-between p-10 bg-gray-900 text-white">
@@ -16,7 +18,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
 
         <p className="text-white/50 text-sm">
-          © {new Date().getFullYear()} SWORD
+          © <CurrentYear /> SWORD
         </p>
       </div>
 

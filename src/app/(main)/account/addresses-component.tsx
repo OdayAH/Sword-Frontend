@@ -82,7 +82,7 @@ export default function AddressesComponent() {
   const handleSubmit = async () => {
     try {
       setSaving(true);
-      if (editingId) {
+      if (editingId !== null) {
         await updateAddress(editingId, formData);
         appToast("success", "Address updated successfully");
       } else {

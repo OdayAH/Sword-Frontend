@@ -3,6 +3,7 @@
 import React from "react";
 import { AppBar, Toolbar, Container, Typography, Box, Button } from "@mui/material";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 interface HeaderProps {
   title?: string;
@@ -10,11 +11,23 @@ interface HeaderProps {
 }
 
 export default function Header({ title = "SWORD", showNav = true }: HeaderProps) {
+  const router = useRouter();
   const [user, setUser] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     const checkAuth = async () => {
+      const hasClientToken =
+        typeof document !== "undefined" &&
+        document.cookie.includes("access_token_client=");
+
+      if (!hasClientToken) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }else{
+        setUser(null);
+      }
       try {
         const res = await fetch("/api/me", { credentials: "include" });
         if (res.ok) {
@@ -23,6 +36,7 @@ export default function Header({ title = "SWORD", showNav = true }: HeaderProps)
         }
       } catch (err) {
         console.error("Auth check failed:", err);
+        setUser(null)
       } finally {
         setLoading(false);
       }
@@ -33,7 +47,8 @@ export default function Header({ title = "SWORD", showNav = true }: HeaderProps)
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-    window.location.href = "/login";
+    router.push("/login");
+    router.refresh();
   };
 
   return (

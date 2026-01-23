@@ -1,7 +1,6 @@
-"use client";
-
 import React from "react";
 import { Box, Container, Typography, Divider } from "@mui/material";
+import CurrentYear from "./currentYear";
 
 interface FooterProps {
   companyName?: string;
@@ -17,7 +16,6 @@ export default function Footer({
     { label: "Privacy", href: "/" },
   ],
 }: FooterProps) {
-  const currentYear = new Date().getFullYear();
 
   return (
     <Box sx={{ bgcolor: "#f5f5f5", mt: 8 }}>
@@ -51,7 +49,7 @@ export default function Footer({
         <Divider sx={{ my: 2 }} />
 
         <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-          © {currentYear} {companyName}. All rights reserved.
+          © <CurrentYear /> {companyName}. All rights reserved.
         </Typography>
       </Container>
     </Box>

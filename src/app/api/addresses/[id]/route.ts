@@ -29,7 +29,8 @@ async function proxyRequest(
   const cookie = req.headers.get("cookie") ?? "";
 
   let body;
-  if (method && ["POST", "PUT", "PATCH"].includes(method)) {
+  const finalMethod = method || req.method;
+  if (["POST", "PUT", "PATCH"].includes(finalMethod)) {
     body = await req.text();
   }
 
@@ -37,10 +38,10 @@ async function proxyRequest(
 
   try {
     const res = await fetch(url, {
-      method: method || req.method,
+      method: finalMethod,
       headers: {
         "Content-Type": "application/json",
-        ...(cookie ? { cookie } : {}),
+        ...(cookie ? { "Content-Type": "application/json"  } : {}),
         authorization: bearerToken,
       },
       ...(body ? { body } : {}),
@@ -66,20 +67,10 @@ async function proxyRequest(
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
   try {
-    const accessToken = req.cookies.get("access_token")?.value;
-
-    if (!accessToken && !req.headers.get("authorization")) {
-      return NextResponse.json(
-        { detail: "Missing authorization. Provide access_token cookie or Authorization header." },
-        { status: 401 }
-      );
-    }
-
-    const { id } = await params;
-    return await proxyRequest(req, id, "GET");
+    return await proxyRequest(req, params.id, "GET");
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Failed to fetch address";
     return NextResponse.json(
@@ -91,20 +82,10 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
   try {
-    const accessToken = req.cookies.get("access_token")?.value;
-
-    if (!accessToken && !req.headers.get("authorization")) {
-      return NextResponse.json(
-        { detail: "Missing authorization. Provide access_token cookie or Authorization header." },
-        { status: 401 }
-      );
-    }
-
-    const { id } = await params;
-    return await proxyRequest(req, id, "PUT");
+    return await proxyRequest(req, params.id, "PUT");
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Failed to update address";
     return NextResponse.json(
@@ -114,22 +95,26 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+
+export async function PATCH(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
   try {
-    const accessToken = req.cookies.get("access_token")?.value;
+    return await proxyRequest(req, params.id, "PATCH");
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : "Failed to update address";
+    return NextResponse.json({ detail: message }, { status: 500 });
+  }
+}
 
-    if (!accessToken && !req.headers.get("authorization")) {
-      return NextResponse.json(
-        { detail: "Missing authorization. Provide access_token cookie or Authorization header." },
-        { status: 401 }
-      );
-    }
 
-    const { id } = await params;
-    return await proxyRequest(req, id, "DELETE");
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    return await proxyRequest(req, params.id, "DELETE");
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Failed to delete address";
     return NextResponse.json(

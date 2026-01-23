@@ -1,5 +1,3 @@
-"use client";
-
 import { Container, Box, Typography, Button } from "@mui/material";
 import Link from "next/link";
 
@@ -17,7 +15,7 @@ export default function UnauthorizedPage() {
         }}
       >
         <Typography variant="h1" fontWeight={900} sx={{ mb: 2, fontSize: "4rem" }}>
-          401
+          403
         </Typography>
         <Typography variant="h4" fontWeight={700} sx={{ mb: 2 }}>
           Unauthorized
