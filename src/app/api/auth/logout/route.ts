@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const runtime = "nodejs";
+
 const BACKEND_BASE =
   process.env.BACKEND_URL?.replace(/\/+$/, "") ||
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
@@ -9,6 +11,7 @@ const BACKEND_LOGOUT_URL = `${BACKEND_BASE}/auth/logout`;
 
 export async function POST(req: NextRequest) {
   try {
+    // Optional: notify backend
     if (BACKEND_BASE) {
       const cookie = req.headers.get("cookie") ?? "";
       await fetch(BACKEND_LOGOUT_URL, {
@@ -20,28 +23,18 @@ export async function POST(req: NextRequest) {
     }
 
     const res = NextResponse.json({ ok: true });
-     const baseCookieOptions = {
+
+    // Clear ALL auth-related cookies
+    const common = {
       sameSite: "lax" as const,
       secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 0,
     };
 
-    // Clear ALL auth-related cookies
-    res.cookies.set("user_id", "", {
-      ...baseCookieOptions,
-      httpOnly: true,
-    });
-
-    res.cookies.set("access_token", "", {
-      ...baseCookieOptions,
-      httpOnly: true,
-    });
-
-    res.cookies.set("access_token_client", "", {
-      ...baseCookieOptions,
-      httpOnly: false,
-    });
+    res.cookies.set("user_id", "", { ...common, httpOnly: true });
+    res.cookies.set("access_token", "", { ...common, httpOnly: true });
+    res.cookies.set("access_token_client", "", { ...common, httpOnly: false });
 
     return res;
   } catch (e: any) {
