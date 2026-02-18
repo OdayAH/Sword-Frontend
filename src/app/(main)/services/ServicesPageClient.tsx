@@ -20,19 +20,23 @@ import {
   MenuItem,
 } from "@mui/material";
 
-import { getAllServices, createService, updateService, deleteService } from "@/lib/api/service";
 import type { Service } from "@/types/service";
 import { appToast } from "@/app/shared/Toast";
 
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/app/store/hooks";
 import {
+  fetchServices,
+  createService,
+  updateService,
+  deleteService,
   openCreateModal,
   openEditModal,
   closeModal,
   setSearch,
   setSortBy,
   setStatusFilter,
-} from "@/store/slices/servicesUiSlice";
+} from "@/app/store/servicesSlice";
+import { createRequest } from "@/app/store/requestsSlice";
 
 function isProvider(user: any) {
   if (!user) return false;
@@ -45,20 +49,24 @@ export default function ServicesPage() {
   // Auth from Redux
   const user = useAppSelector((s) => s.auth.user);
 
-  // UI state from Redux
-  const { modalOpen, editingServiceId, search, statusFilter, sortBy } = useAppSelector(
-    (s) => s.servicesUi
-  );
+  // Services state from Redux (data + UI combined)
+  const {
+    items: services,
+    status,
+    error,
+    modalOpen,
+    editingServiceId,
+    search,
+    statusFilter,
+    sortBy,
+  } = useAppSelector((s) => s.services);
 
-  // Data stays local (server cache/tags are the real caching)
-  const [services, setServices] = useState<Service[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
+  const loading = status === "loading";
   const provider = isProvider(user);
 
-  // Form state stays local (simple)
+  // Form state stays local (ephemeral)
   const [saving, setSaving] = useState(false);
+  const [requestingServiceId, setRequestingServiceId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -71,23 +79,12 @@ export default function ServicesPage() {
     return services.find((s) => s.id === editingServiceId) ?? null;
   }, [editingServiceId, services]);
 
-  const fetchServices = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const list = await getAllServices(); // server already returns provider/public correctly
-      setServices(list);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to load services";
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Fetch services on mount (only if not already loaded)
   useEffect(() => {
-    void fetchServices();
-  }, []);
+    if (status === "idle") {
+      dispatch(fetchServices());
+    }
+  }, [dispatch, status]);
 
   // When opening edit modal, preload form from the selected service
   useEffect(() => {
@@ -141,7 +138,6 @@ export default function ServicesPage() {
         break;
       case "newest":
       default:
-        // if you have created_at later, sort by it here
         break;
     }
 
@@ -166,7 +162,7 @@ export default function ServicesPage() {
     try {
       setSaving(true);
 
-      const payload: Partial<Service> = {
+      const payload = {
         name: formData.name,
         description: formData.description,
         price: parseFloat(formData.price),
@@ -174,19 +170,14 @@ export default function ServicesPage() {
       };
 
       if (editingService) {
-        await updateService(editingService.id!, payload);
+        await dispatch(updateService({ id: editingService.id!, data: payload })).unwrap();
         appToast("success", "Service updated successfully");
       } else {
-        await createService(payload as any);
+        await dispatch(createService(payload)).unwrap();
         appToast("success", "Service created successfully");
       }
-
-      handleClose();
-
-      // Tags were revalidated server-side, now fetch fresh list
-      await fetchServices();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error occurred";
+      const message = err instanceof Error ? err.message : String(err);
       appToast("error", message);
     } finally {
       setSaving(false);
@@ -202,11 +193,10 @@ export default function ServicesPage() {
     if (!window.confirm("Are you sure you want to delete this service?")) return;
 
     try {
-      await deleteService(serviceId);
+      await dispatch(deleteService(serviceId)).unwrap();
       appToast("success", "Service deleted successfully");
-      await fetchServices();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error occurred";
+      const message = err instanceof Error ? err.message : String(err);
       appToast("error", message);
     }
   };
@@ -219,16 +209,38 @@ export default function ServicesPage() {
 
     try {
       const newStatus = service.status === true || service.status === "active" ? false : true;
-      await updateService(service.id!, { status: newStatus } as any);
+      await dispatch(updateService({ id: service.id!, data: { status: newStatus } })).unwrap();
       appToast("success", `Service ${newStatus ? "activated" : "deactivated"}`);
-      await fetchServices();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error occurred";
+      const message = err instanceof Error ? err.message : String(err);
       appToast("error", message);
     }
   };
 
-  if (loading) {
+  const handleRequestService = async (service: Service) => {
+    if (provider) {
+      appToast("error", "Providers cannot request services.");
+      return;
+    }
+
+    if (!user) {
+      appToast("error", "Please log in to request a service.");
+      return;
+    }
+
+    try {
+      setRequestingServiceId(service.id!);
+      await dispatch(createRequest(service.id!)).unwrap();
+      appToast("success", "Service requested successfully");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      appToast("error", message);
+    } finally {
+      setRequestingServiceId(null);
+    }
+  };
+
+  if (loading && services.length === 0) {
     return (
       <Container maxWidth="lg" sx={{ py: 4, display: "flex", justifyContent: "center" }}>
         <CircularProgress />
@@ -255,7 +267,7 @@ export default function ServicesPage() {
         )}
       </Box>
 
-      {/* Filters controlled by Redux */}
+      {/* Filters controlled by Redux - temporarily hidden
       <Paper sx={{ p: 2, mb: 3, display: "flex", gap: 2, flexWrap: "wrap" }}>
         <TextField
           label="Search"
@@ -292,6 +304,7 @@ export default function ServicesPage() {
           <MenuItem value="name_desc">Name: Z → A</MenuItem>
         </TextField>
       </Paper>
+      */}
 
       {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
@@ -313,8 +326,8 @@ export default function ServicesPage() {
       ) : (
         <Grid container spacing={3}>
           {filteredServices.map((service) => (
-            <Grid item xs={12} md={6} key={service.id}>
-              <Paper sx={{ p: 3, height: "100%", display: "flex", flexDirection: "column" }}>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={service.id}>
+              <Paper sx={{ p: 3, height: "100%", minHeight: 280, display: "flex", flexDirection: "column" }}>
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "start", mb: 2 }}>
                   <Typography variant="h6" fontWeight={800} sx={{ flex: 1 }}>
                     {service.name}
@@ -327,15 +340,31 @@ export default function ServicesPage() {
                   />
                 </Box>
 
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2, flex: 1 }}>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{
+                    mb: 2,
+                    flex: 1,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical"
+                  }}
+                >
                   {service.description}
                 </Typography>
 
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
                   <Typography variant="h6" fontWeight={700} color="primary">
                     ${service.price}
                   </Typography>
                 </Box>
+
+                <Typography variant="caption" color="text.secondary" sx={{ mb: 2 }}>
+                  by {service.provider?.name || service.provider?.email || "Unknown Provider"}
+                </Typography>
 
                 <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
                   {provider ? (
@@ -361,8 +390,14 @@ export default function ServicesPage() {
                       </Button>
                     </>
                   ) : (
-                    <Button size="small" variant="contained" fullWidth>
-                      Request Service
+                    <Button
+                      size="small"
+                      variant="contained"
+                      fullWidth
+                      disabled={requestingServiceId === service.id}
+                      onClick={() => handleRequestService(service)}
+                    >
+                      {requestingServiceId === service.id ? "Requesting..." : "Request Service"}
                     </Button>
                   )}
                 </Box>

@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export const runtime = "nodejs";
-
 const BACKEND_BASE =
   process.env.BACKEND_URL?.replace(/\/+$/, "") ||
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
@@ -11,13 +9,17 @@ const BACKEND_LOGOUT_URL = `${BACKEND_BASE}/auth/logout`;
 
 export async function POST(req: NextRequest) {
   try {
-    // Optional: notify backend
-    if (BACKEND_BASE) {
-      const cookie = req.headers.get("cookie") ?? "";
+    // Get the access token from cookies to send to backend
+    const accessToken = req.cookies.get("access_token")?.value;
+
+    // Notify backend to invalidate the token
+    if (BACKEND_BASE && accessToken) {
       await fetch(BACKEND_LOGOUT_URL, {
         method: "POST",
-        headers: { cookie },
-        credentials: "include",
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
         cache: "no-store",
       }).catch(() => {});
     }

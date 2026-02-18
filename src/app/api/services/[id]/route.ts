@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { revalidateTag } from "next/cache";
 
-export const runtime = "nodejs";
-
 const BACKEND_BASE =
   process.env.BACKEND_URL?.replace(/\/+$/, "") ||
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
@@ -27,22 +25,6 @@ async function bearerFromCookiesOrHeader(req: NextRequest): Promise<string | nul
 
   const auth = req.headers.get("authorization");
   return auth || null;
-}
-
-function providerTag(providerId: number) {
-  return `services:provider:${providerId}`;
-}
-
-const PUBLIC_TAG = "services:public";
-
-async function backendGetMe(bearer: string) {
-  const res = await fetch(`${requireBackendBase()}/users/me`, {
-    headers: { authorization: bearer },
-    cache: "no-store",
-  });
-
-  if (!res.ok) return null;
-  return res.json();
 }
 
 async function proxy(req: NextRequest, serviceId: string, method: string) {
@@ -73,9 +55,8 @@ async function proxy(req: NextRequest, serviceId: string, method: string) {
   });
 
   if (backendRes.ok) {
-    const me = await backendGetMe(bearer);
-    if (me?.id) revalidateTag(providerTag(Number(me.id)));
     revalidateTag(PUBLIC_TAG);
+    revalidateTag(providerTag(0)); // Generic invalidation, backend handles specifics
   }
 
   return out;

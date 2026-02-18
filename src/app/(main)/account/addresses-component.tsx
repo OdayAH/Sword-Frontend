@@ -1,13 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { Address, AddressCreate } from "@/types/address";
-import {
-  getAddresses,
-  createAddress,
-  updateAddress,
-  deleteAddress,
-} from "@/lib/api/address";
+import type { AddressCreate } from "@/types/address";
 import {
   Box,
   Button,
@@ -23,11 +17,22 @@ import {
   Chip,
 } from "@mui/material";
 import { appToast } from "@/app/shared/Toast";
+import { useAppDispatch, useAppSelector } from "@/app/store/hooks";
+import {
+  fetchAddresses,
+  createAddress,
+  updateAddress,
+  deleteAddress,
+} from "@/app/store/addressesSlice";
 
 export default function AddressesComponent() {
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const dispatch = useAppDispatch();
+
+  // Addresses state from Redux
+  const { items: addresses, status, error } = useAppSelector((s) => s.addresses);
+  const loading = status === "loading";
+
+  // Local UI state
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<AddressCreate>({
@@ -40,33 +45,13 @@ export default function AddressesComponent() {
     is_default: false,
   });
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchAddresses();
-    }, 100);
-    return () => clearTimeout(timer);
-  }, []);
 
-  const fetchAddresses = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      console.log("Fetching addresses...");
-      const data = await getAddresses();
-      console.log("Addresses fetched:", data);
-      setAddresses(data);
-    } catch (err) {
-      const message =
-        typeof err === "object" && err && "message" in err
-          ? String((err as { message?: unknown }).message)
-          : "Failed to load addresses";
-      console.error("Error fetching addresses:", err, message);
-      setError(message);
-      appToast("error", message);
-    } finally {
-      setLoading(false);
+  // Fetch addresses on mount (only if not already loaded)
+  useEffect(() => {
+    if (status === "idle") {
+      dispatch(fetchAddresses());
     }
-  };
+  }, [dispatch, status]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -83,10 +68,10 @@ export default function AddressesComponent() {
     try {
       setSaving(true);
       if (editingId !== null) {
-        await updateAddress(editingId, formData);
+        await dispatch(updateAddress({ id: editingId, data: formData })).unwrap();
         appToast("success", "Address updated successfully");
       } else {
-        await createAddress(formData);
+        await dispatch(createAddress(formData)).unwrap();
         appToast("success", "Address created successfully");
       }
 
@@ -101,21 +86,15 @@ export default function AddressesComponent() {
       });
       setEditingId(null);
       setShowForm(false);
-
-      // Refresh addresses
-      await fetchAddresses();
     } catch (err) {
-      const message =
-        typeof err === "object" && err && "message" in err
-          ? String((err as { message?: unknown }).message)
-          : "Failed to save address";
+      const message = err instanceof Error ? err.message : String(err);
       appToast("error", message);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleEdit = (address: Address) => {
+  const handleEdit = (address: typeof addresses[0]) => {
     setFormData({
       country: address.country,
       city: address.city,
@@ -135,14 +114,10 @@ export default function AddressesComponent() {
     }
 
     try {
-      await deleteAddress(addressId);
+      await dispatch(deleteAddress(addressId)).unwrap();
       appToast("success", "Address deleted successfully");
-      await fetchAddresses();
     } catch (err) {
-      const message =
-        typeof err === "object" && err && "message" in err
-          ? String((err as { message?: unknown }).message)
-          : "Failed to delete address";
+      const message = err instanceof Error ? err.message : String(err);
       appToast("error", message);
     }
   };
@@ -161,7 +136,7 @@ export default function AddressesComponent() {
     });
   };
 
-  if (loading) {
+  if (loading && addresses.length === 0) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
         <CircularProgress />

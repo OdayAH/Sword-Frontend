@@ -1,37 +1,39 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { AppBar, Toolbar, Container, Typography, Box, Button } from "@mui/material";
 import Link from "next/link";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { clearAuth, loadMe } from "@/store/slices/authSlice";
+import { useAppDispatch, useAppSelector } from "@/app/store/hooks";
+import { clearAuth } from "@/app/store/authSlice";
 
 interface HeaderProps {
   title?: string;
   showNav?: boolean;
 }
 
-function isProvider(user: any) {
-  if (!user) return false;
-  return user.role_id === 2 || String(user.role?.name || "").toLowerCase() === "provider";
-}
-
 export default function Header({ title = "SWORD", showNav = true }: HeaderProps) {
   const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
   const authStatus = useAppSelector((s) => s.auth.status);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     } finally {
+      // Clear any stored tokens in localStorage
+      try {
+        localStorage.removeItem("access_token");
+      } catch {}
+
       // Clear Redux immediately so UI updates even if backend logout fails
       dispatch(clearAuth());
 
-      // Re-check auth from server (optional, but helps keep UI consistent)
-      dispatch(loadMe());
-
-      // Redirect
+      // Redirect to login page
       window.location.href = "/login";
     }
   };
@@ -56,17 +58,23 @@ export default function Header({ title = "SWORD", showNav = true }: HeaderProps)
                 </Typography>
               </Link>
 
+              <Link href="/orders" className="text-gray-700 hover:text-black no-underline">
+                <Typography variant="body2" fontWeight={500}>
+                  Orders
+                </Typography>
+              </Link>
+
               <Link href="/account" className="text-gray-700 hover:text-black no-underline">
                 <Typography variant="body2" fontWeight={500}>
                   Account
                 </Typography>
               </Link>
 
-              {!loading && user ? (
+              {mounted && !loading && user ? (
                 <Button variant="contained" onClick={handleLogout} size="small">
                   Logout
                 </Button>
-              ) : !loading ? (
+              ) : mounted && !loading ? (
                 <Link href="/login" className="text-gray-700 hover:text-black no-underline">
                   <Typography variant="body2" fontWeight={500}>
                     Login

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedRoutes = ["/account", "/services"];
+const protectedRoutes = ["/account", "/services", "/orders"];
 
 export function proxy(req: NextRequest) {
   const token = req.cookies.get("access_token")?.value;
@@ -25,5 +25,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/services/:path*"],
+  matcher: ["/account/:path*", "/services/:path*", "/orders/:path*"],
 };

@@ -6,8 +6,8 @@ import { ThemeProvider, CssBaseline, createTheme } from "@mui/material";
 import ToastProvider from "./shared/ToastComponent";
 
 import { Provider as ReduxProvider } from "react-redux";
-import { store } from "@/store/store";
-import { loadMe } from "@/store/slices/authSlice";
+import { store } from "@/app/store";
+import { fetchUser } from "@/app/store/authSlice";
 
 const theme = createTheme({
   palette: { mode: "light", primary: { main: "#2563eb" } },
@@ -17,7 +17,7 @@ const theme = createTheme({
 export default function Providers({ children }: { children: React.ReactNode }) {
 
     React.useEffect(() => {
-    store.dispatch(loadMe());
+    store.dispatch(fetchUser());
   }, []);
 
   return (
