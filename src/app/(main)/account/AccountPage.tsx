@@ -15,9 +15,20 @@ import Divider from "@mui/material/Divider";
 import Container from "@mui/material/Container";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import Avatar from "@mui/material/Avatar";
+import Image from 'next/image';
+import CircularProgress from "@mui/material/CircularProgress";
 
 import AddressesComponent from "./addresses-component";
-import { getMe, updateMe } from "@/lib/api/user";
+import {
+  getMe,
+  updateMe,
+  uploadProfileImage,
+  deleteProfileImage,
+  validateProfileImage,
+  ALLOWED_IMAGE_EXTENSIONS,
+  MAX_IMAGE_SIZE,
+} from "@/lib/api/user";
 import type { User, UpdateUserPatch } from "@/types/user";
 import { appToast } from "@/app/shared/Toast";
 
@@ -80,6 +91,11 @@ export default function AccountPage() {
   const [dateOfBirth, setDateOfBirth] = React.useState("");
   const [phone, setPhone] = React.useState("");
 
+  const [uploadingImage, setUploadingImage] = React.useState(false);
+  const [deletingImage, setDeletingImage] = React.useState(false);
+  const [imageError, setImageError] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
   const loadUser = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -125,6 +141,54 @@ export default function AccountPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Reset input so the same file can be selected again
+    e.target.value = "";
+
+    // Client-side validation
+    const validationError = validateProfileImage(file);
+    if (validationError) {
+      appToast("error", validationError);
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      const updated = await uploadProfileImage(file);
+      setUser(updated);
+      setImageError(false);
+      appToast("success", "Profile image updated successfully");
+    } catch (err) {
+      appToast("error", extractErrorMessage(err));
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleDeleteImage = async () => {
+    if (!user?.profile_image) return;
+
+    setDeletingImage(true);
+    try {
+      await deleteProfileImage();
+      setUser({ ...user, profile_image: null });
+      appToast("success", "Profile image removed");
+    } catch (err) {
+      appToast("error", extractErrorMessage(err));
+    } finally {
+      setDeletingImage(false);
+    }
+  };
+
+  const getProfileImageUrl = (imageName: string | null | undefined): string | undefined => {
+    if (!imageName) return undefined;
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+    return `${backendUrl}/uploads/profile_images/${imageName}`;
   };
 
   return (
@@ -177,6 +241,63 @@ export default function AccountPage() {
 
           {user && !loading && (
             <>
+              {/* Profile Image Section */}
+              <Box sx={{ display: "flex", alignItems: "center", gap: 3, mb: 3 }}>
+                {user.profile_image && !imageError ? (
+                  <Box sx={{ width: 100, height: 100, borderRadius: "50%", overflow: "hidden", flexShrink: 0 }}>
+                    <Image
+                      src={getProfileImageUrl(user.profile_image)!}
+                      alt={user.name || "Profile"}
+                      width={100}
+                      height={100}
+                      style={{ objectFit: "cover", width: "100%", height: "100%" }}
+                      onError={() => setImageError(true)}
+                      unoptimized
+                    />
+                  </Box>
+                ) : (
+                  <Avatar sx={{ width: 100, height: 100, fontSize: 40, flexShrink: 0 }}>
+                    {user.name?.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase()}
+                  </Avatar>
+                )}
+                <Box>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    Allowed: JPEG, PNG, WebP (max {MAX_IMAGE_SIZE / 1024 / 1024} MB)
+                  </Typography>
+                  <Stack direction="row" spacing={1}>
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleFileChange}
+                      accept={ALLOWED_IMAGE_EXTENSIONS.join(",")}
+                      style={{ display: "none" }}
+                    />
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingImage || deletingImage}
+                      startIcon={uploadingImage ? <CircularProgress size={16} /> : null}
+                    >
+                      {uploadingImage ? "Uploading..." : user.profile_image ? "Change Image" : "Upload Image"}
+                    </Button>
+                    {user.profile_image && (
+                      <Button
+                        variant="outlined"
+                        color="error"
+                        size="small"
+                        onClick={handleDeleteImage}
+                        disabled={uploadingImage || deletingImage}
+                        startIcon={deletingImage ? <CircularProgress size={16} /> : null}
+                      >
+                        {deletingImage ? "Removing..." : "Remove"}
+                      </Button>
+                    )}
+                  </Stack>
+                </Box>
+              </Box>
+              <Divider sx={{ mb: 1 }} />
+
               <InfoRow label="Name" value={user.name} />
               <Divider />
               <InfoRow label="Email" value={user.email} />

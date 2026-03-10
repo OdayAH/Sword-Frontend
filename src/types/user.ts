@@ -8,6 +8,7 @@ export type User = {
   dob?: string | null;
   role_id?: number | null;
   role?: { id: number; name: string } | null;
+  profile_image?: string | null;
 };
 
 export type UpdateUserPatch = {
