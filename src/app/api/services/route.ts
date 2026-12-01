@@ -27,10 +27,6 @@ async function bearerFromCookiesOrHeader(req: NextRequest): Promise<string | nul
   return auth || null;
 }
 
-function providerTag(providerId: number) {
-  return `services:provider:${providerId}`;
-}
-
 const PUBLIC_TAG = "services:public";
 
 async function backendGetAllServices(bearer?: string) {
@@ -95,8 +91,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (backendRes.ok) {
-      revalidateTag(PUBLIC_TAG);
-      revalidateTag(providerTag(0)); // Generic invalidation, backend handles specifics
+      revalidateTag(PUBLIC_TAG, { expire: 0 });
     }
 
     return out;

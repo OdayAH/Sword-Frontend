@@ -67,10 +67,10 @@ async function proxyRequest(
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    return await proxyRequest(req, params.id, "GET");
+    return await proxyRequest(req, (await params).id, "GET");
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Failed to fetch address";
     return NextResponse.json(
@@ -82,10 +82,10 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    return await proxyRequest(req, params.id, "PUT");
+    return await proxyRequest(req, (await params).id, "PUT");
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Failed to update address";
     return NextResponse.json(
@@ -98,10 +98,10 @@ export async function PUT(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    return await proxyRequest(req, params.id, "PATCH");
+    return await proxyRequest(req, (await params).id, "PATCH");
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Failed to update address";
     return NextResponse.json({ detail: message }, { status: 500 });
@@ -111,10 +111,10 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    return await proxyRequest(req, params.id, "DELETE");
+    return await proxyRequest(req, (await params).id, "DELETE");
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Failed to delete address";
     return NextResponse.json(

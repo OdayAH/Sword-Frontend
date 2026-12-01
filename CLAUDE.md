@@ -31,7 +31,7 @@ API routes in `src/app/api/` proxy all requests to the external backend, handlin
 - JWT token forwarding via cookies
 - Cookie management (httpOnly `access_token` + client-readable `access_token_client`)
 - Cache invalidation on mutations using `revalidateTag()`
-- GET `/api/services` uses `unstable_cache` with 60s revalidation and cache tags (`services:public`, `services:provider:{id}`)
+- GET `/api/services` uses `unstable_cache` with 60s revalidation and the `services:public` cache tag; mutations call `revalidateTag(tag, { expire: 0 })`
 
 Client-side fetch wrappers live in `src/lib/api/` (user.ts, service.ts, address.ts, role.ts).
 

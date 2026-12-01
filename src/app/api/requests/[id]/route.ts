@@ -76,7 +76,7 @@ export async function DELETE(
     });
 
     if (backendRes.status === 204) {
-      revalidateTag(REQUESTS_TAG);
+      revalidateTag(REQUESTS_TAG, { expire: 0 });
       return new NextResponse(null, { status: 204 });
     }
 
@@ -89,7 +89,7 @@ export async function DELETE(
     });
 
     if (backendRes.ok) {
-      revalidateTag(REQUESTS_TAG);
+      revalidateTag(REQUESTS_TAG, { expire: 0 });
     }
 
     return out;

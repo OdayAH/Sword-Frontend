@@ -62,7 +62,7 @@ export async function PUT(
     });
 
     if (backendRes.ok) {
-      revalidateTag(REQUESTS_TAG);
+      revalidateTag(REQUESTS_TAG, { expire: 0 });
     }
 
     return out;

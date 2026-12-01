@@ -14,6 +14,9 @@ function requireBackendBase() {
   return BACKEND_BASE;
 }
 
+// Must match the tag used by the cached GET in ../route.ts
+const PUBLIC_TAG = "services:public";
+
 async function bearerFromCookiesOrHeader(req: NextRequest): Promise<string | null> {
   const cookieStore = await cookies();
 
@@ -55,17 +58,16 @@ async function proxy(req: NextRequest, serviceId: string, method: string) {
   });
 
   if (backendRes.ok) {
-    revalidateTag(PUBLIC_TAG);
-    revalidateTag(providerTag(0)); // Generic invalidation, backend handles specifics
+    revalidateTag(PUBLIC_TAG, { expire: 0 });
   }
 
   return out;
 }
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const bearer = await bearerFromCookiesOrHeader(req);
 
-  const backendRes = await fetch(`${requireBackendBase()}/services/${params.id}`, {
+  const backendRes = await fetch(`${requireBackendBase()}/services/${(await params).id}`, {
     headers: bearer ? { authorization: bearer } : undefined,
     cache: "no-store",
   });
@@ -77,14 +79,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   });
 }
 
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
-  return proxy(req, params.id, "PUT");
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return proxy(req, (await params).id, "PUT");
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
-  return proxy(req, params.id, "PATCH");
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return proxy(req, (await params).id, "PATCH");
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
-  return proxy(req, params.id, "DELETE");
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return proxy(req, (await params).id, "DELETE");
 }
