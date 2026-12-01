@@ -7,6 +7,12 @@ export function proxy(req: NextRequest) {
   const token = req.cookies.get("access_token")?.value;
   const { pathname } = req.nextUrl;
 
+  if (pathname === "/") {
+    const url = req.nextUrl.clone();
+    url.pathname = token ? "/services" : "/login";
+    return NextResponse.redirect(url);
+  }
+
   const isProtected = protectedRoutes.some((p) => pathname.startsWith(p));
 
   if (isProtected && !token) {
@@ -25,5 +31,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/services/:path*", "/orders/:path*"],
+  matcher: ["/", "/account/:path*", "/services/:path*", "/orders/:path*"],
 };
