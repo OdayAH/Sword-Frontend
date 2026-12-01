@@ -39,7 +39,8 @@ export async function POST(req: NextRequest) {
     res.cookies.set("access_token_client", "", { ...common, httpOnly: false });
 
     return res;
-  } catch (e: any) {
-    return NextResponse.json({ detail: e?.message ?? "Logout failed" }, { status: 500 });
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : "Logout failed";
+    return NextResponse.json({ detail: message }, { status: 500 });
   }
 }

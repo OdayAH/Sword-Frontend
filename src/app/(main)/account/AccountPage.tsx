@@ -68,7 +68,7 @@ function extractErrorMessage(err: unknown): string {
 
   const raw =
     typeof err === "object" && err !== null && "message" in err
-      ? String((err as any).message)
+      ? String((err as { message: unknown }).message)
       : String(err);
 
   try {
@@ -219,7 +219,7 @@ export default function AccountPage() {
                 General Info
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Email can't be changed
+                Email can&apos;t be changed
               </Typography>
             </Box>
             <Button variant="contained" onClick={openEdit} disabled={!user || loading}>
@@ -235,7 +235,7 @@ export default function AccountPage() {
 
           {!loading && !user && (
             <Typography variant="body2" color="text.secondary">
-              You're not logged in or we couldn't load your profile.
+              You&apos;re not logged in or we couldn&apos;t load your profile.
             </Typography>
           )}
 

@@ -14,8 +14,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    console.log("🔍 Register API - Received payload:", JSON.stringify(body, null, 2));
-    console.log("🔍 Register API - role_id value:", body.role_id, "type:", typeof body.role_id);
 
     const backendRes = await fetch(BACKEND_REGISTER_URL, {
       method: "POST",
@@ -25,8 +23,6 @@ export async function POST(req: NextRequest) {
     });
 
     const text = await backendRes.text();
-    console.log("🔍 Backend response status:", backendRes.status);
-    console.log("🔍 Backend response:", text.substring(0, 300));
 
     if (!backendRes.ok) {
       return new NextResponse(text, {

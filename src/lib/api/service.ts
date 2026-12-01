@@ -5,7 +5,7 @@ function extractError(text: string): string {
     const j = JSON.parse(text);
     if (j?.detail) {
       if (Array.isArray(j.detail)) {
-        return j.detail.map((err: any) => err.msg).join("; ");
+        return j.detail.map((err: { msg: string }) => err.msg).join("; ");
       }
       return j.detail;
     }

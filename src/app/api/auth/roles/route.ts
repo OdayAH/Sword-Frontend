@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
 const BACKEND_BASE =
   process.env.BACKEND_URL?.replace(/\/+$/, "") ||
@@ -10,7 +10,7 @@ function backendRolesUrl() {
   return `${BACKEND_BASE}/auth/roles`;
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const res = await fetch(backendRolesUrl(), {
       method: "GET",

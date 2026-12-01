@@ -16,13 +16,6 @@ async function proxy(req: NextRequest, init: RequestInit) {
   const authHeader = req.headers.get("authorization") ?? "";
   const bearerToken = accessToken ? `Bearer ${accessToken}` : authHeader;
 
-  console.log("User API - Token check:", {
-    hasAccessToken: !!req.cookies.get("access_token")?.value,
-    hasAccessTokenClient: !!req.cookies.get("access_token_client")?.value,
-    hasBearerToken: !!bearerToken,
-    backendUrl: backendUserUrl(),
-  });
-
   if (!bearerToken) {
     return NextResponse.json(
       {
@@ -47,7 +40,6 @@ async function proxy(req: NextRequest, init: RequestInit) {
     });
 
     const text = await res.text();
-    console.log("Backend response:", { status: res.status, textLength: text.length });
     
     return new NextResponse(text, {
       status: res.status,

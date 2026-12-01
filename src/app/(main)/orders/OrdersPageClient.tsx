@@ -21,10 +21,11 @@ import {
 import type { ServiceRequest, RequestStatus } from "@/types/request";
 import { appToast } from "@/app/shared/Toast";
 
+import type { User } from "@/types/user";
 import { useAppDispatch, useAppSelector } from "@/app/store/hooks";
 import { fetchRequests, updateRequestStatus } from "@/app/store/requestsSlice";
 
-function isProvider(user: any) {
+function isProvider(user: Pick<User, "role_id" | "role"> | null | undefined) {
   if (!user) return false;
   return user.role_id === 2 || String(user.role?.name || "").toLowerCase() === "provider";
 }

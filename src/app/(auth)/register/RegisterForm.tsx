@@ -159,21 +159,7 @@ export default function RegisterForm() {
         return;
       }
 
-      const debugInfo = {
-        name: payload.name,
-        email: payload.email,
-        date_of_birth: payload.date_of_birth,
-        phone: payload.phone,
-        role_id: roleId,
-        website: isProviderRole ? payload.website : undefined,
-        timestamp: new Date().toISOString(),
-      };
-      console.log("📝 Frontend - Submitting registration with:", debugInfo);
-      try {
-        localStorage.setItem("lastRegistration", JSON.stringify(debugInfo));
-      } catch {}
-
-      const registrationData: any = {
+      const registrationData: Omit<FormState, "role_id"> & { role_id: number } = {
         ...payload,
         name: payload.name.trim(),
         email: payload.email.trim(),
@@ -199,7 +185,6 @@ export default function RegisterForm() {
         throw new Error(data?.message || "Registration failed");
       }
 
-      console.log("✅ Registration successful! User created with:", data);
       appToast("success", "Account created. Logging you in...");
 
     } catch (err: unknown) {
